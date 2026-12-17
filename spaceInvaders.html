@@ -1,22 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script type="module">import { injectIntoGlobalHook } from "/@react-refresh";
-injectIntoGlobalHook(window);
-window.$RefreshReg$ = () => {};
-window.$RefreshSig$ = () => (type) => type;</script>
-
-  <script type="module" src="/@vite/client"></script>
-
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SPACE INVADERS — Ultra</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
   html, body {
     height: 100%;
     background: radial-gradient(ellipse at 50% 30%, #0b1026 0%, #05070f 70%, #020308 100%);
     overflow: hidden;
+    touch-action: none; overscroll-behavior: none;
     font-family: 'Courier New', Courier, monospace;
   }
   #wrap {
@@ -42,6 +39,7 @@ window.$RefreshSig$ = () => (type) => type;</script>
                 inset 0 0 80px rgba(0, 60, 120, 0.12);
     max-width: 96vw;
     max-height: 82vh;
+    touch-action: none;
   }
   #hint { color: #3a4a6a; font-size: 12px; letter-spacing: 2px; }
   #errbox {
@@ -61,7 +59,7 @@ window.$RefreshSig$ = () => (type) => type;</script>
 <div id="wrap">
   <h1>SPACE INVADERS</h1>
   <canvas id="game" width="800" height="600"></canvas>
-  <div id="hint">&larr; &rarr; / A D &nbsp;MOVE &nbsp;&nbsp; SPACE &nbsp;FIRE &nbsp;&nbsp; ENTER &nbsp;START</div>
+  <div id="hint">&larr; &rarr; / A D &nbsp;MOVE &nbsp;&nbsp; SPACE &nbsp;FIRE &nbsp;&nbsp; ENTER &nbsp;START<br>TOUCH: DRAG &nbsp;MOVE &nbsp;&nbsp; SWIPE &uarr; / TAP &nbsp;FIRE &nbsp;&nbsp; TAP &nbsp;START</div>
 </div>
 <div id="errbox"></div>
 <script>
@@ -139,6 +137,71 @@ document.addEventListener("keydown", function (e) {
   if (e.code === "Enter") onEnter();
 });
 document.addEventListener("keyup", function (e) { keys[e.code] = false; });
+// ---- touch controls (mobile): drag to move, swipe up / tap to fire, tap to start ----
+var touchState = null;
+function canvasScale() {
+  var r = canvas.getBoundingClientRect();
+  return r.width > 0 ? W / r.width : 1;
+}
+function touchFire() {
+  if (state === STATE_PLAY && player.alive && player.cool <= 0) {
+    bullets.push({ x: player.x - 2, y: player.y - 14, w: 4, h: 12, vy: -560 });
+    player.cool = 0.35; player.flash = 0.08; sfxShoot();
+  }
+}
+function findTouch(list, id) {
+  for (var i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+  return null;
+}
+canvas.addEventListener("touchstart", function (e) {
+  e.preventDefault();
+  ensureAudio();
+  var t = e.changedTouches[0];
+  if (state === STATE_TITLE || state === STATE_OVER) { startGame(); touchState = null; return; }
+  touchState = {
+    id: t.identifier,
+    startX: t.clientX, startY: t.clientY,
+    lastX: t.clientX, lastY: t.clientY,
+    startT: performance.now(),
+    fired: false
+  };
+}, { passive: false });
+canvas.addEventListener("touchmove", function (e) {
+  e.preventDefault();
+  if (!touchState) return;
+  var t = findTouch(e.touches, touchState.id);
+  if (!t) return;
+  // swipe up to fire (once per gesture): fast, vertically-dominant upward motion
+  var dyUp = touchState.startY - t.clientY;
+  var dxFromStart = Math.abs(t.clientX - touchState.startX);
+  var elapsed = performance.now() - touchState.startT;
+  if (!touchState.fired && dyUp > 40 && elapsed < 300 && dyUp > dxFromStart) {
+    touchFire();
+    touchState.fired = true;
+  }
+  // drag left/right to move the tank
+  if (state === STATE_PLAY && player.alive) {
+    var dx = (t.clientX - touchState.lastX) * canvasScale();
+    player.x = clamp(player.x + dx, 20 + player.w / 2, W - 20 - player.w / 2);
+  }
+  touchState.lastX = t.clientX;
+  touchState.lastY = t.clientY;
+}, { passive: false });
+canvas.addEventListener("touchend", function (e) {
+  e.preventDefault();
+  // quick tap during play also fires (convenience)
+  if (touchState && !touchState.fired && state === STATE_PLAY) {
+    var t = findTouch(e.changedTouches, touchState.id);
+    if (t) {
+      var dx = Math.abs(t.clientX - touchState.startX);
+      var dy = Math.abs(t.clientY - touchState.startY);
+      var elapsed = performance.now() - touchState.startT;
+      if (dx < 12 && dy < 12 && elapsed < 250) touchFire();
+    }
+  }
+  touchState = null;
+}, { passive: false });
+canvas.addEventListener("touchcancel", function () { touchState = null; });
 // ---- helpers ----
 function rand(a, b) { return a + Math.random() * (b - a); }
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -733,7 +796,7 @@ function render() {
     drawCenterText(ctx, [
       { text: "S P A C E   I N V A D E R S", y: 150, font: "bold 36px 'Courier New', monospace", color: "#7df9ff", glow: true },
       { text: "U L T R A   E D I T I O N", y: 185, font: "15px 'Courier New', monospace", color: "#ff5ec8", glow: true },
-      { text: "PRESS ENTER TO START", y: 470, color: "#7dff8a", glow: true }
+      { text: "PRESS ENTER OR TAP TO START", y: 470, color: "#7dff8a", glow: true }
     ]);
   } else if (state === STATE_OVER) {
     ctx.fillStyle = "rgba(2,4,10,0.6)"; ctx.fillRect(0, 0, W, H);
@@ -742,7 +805,7 @@ function render() {
       { text: "FINAL SCORE  "+score, y: 300, color: "#7df9ff" },
       { text: "HIGH SCORE   "+high, y: 328, color: "#ffd24a" },
       { text: score >= high && score > 0 ? "*** NEW HIGH SCORE ***" : "", y: 360, color: "#ff5ec8", glow: true },
-      { text: "PRESS ENTER TO PLAY AGAIN", y: 420, color: "#7dff8a", glow: true }
+      { text: "PRESS ENTER OR TAP TO PLAY AGAIN", y: 420, color: "#7dff8a", glow: true }
     ]);
   } else if (state === STATE_WAVE) {
     drawCenterText(ctx, [
