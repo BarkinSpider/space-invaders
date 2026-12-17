@@ -153,7 +153,7 @@ function findTouch(list, id) {
   for (var i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
   return null;
 }
-canvas.addEventListener("touchstart", function (e) {
+document.addEventListener("touchstart", function (e) {
   e.preventDefault();
   ensureAudio();
   var t = e.changedTouches[0];
@@ -166,7 +166,7 @@ canvas.addEventListener("touchstart", function (e) {
     fired: false
   };
 }, { passive: false });
-canvas.addEventListener("touchmove", function (e) {
+document.addEventListener("touchmove", function (e) {
   e.preventDefault();
   if (!touchState) return;
   var t = findTouch(e.touches, touchState.id);
@@ -187,7 +187,7 @@ canvas.addEventListener("touchmove", function (e) {
   touchState.lastX = t.clientX;
   touchState.lastY = t.clientY;
 }, { passive: false });
-canvas.addEventListener("touchend", function (e) {
+document.addEventListener("touchend", function (e) {
   e.preventDefault();
   // quick tap during play also fires (convenience)
   if (touchState && !touchState.fired && state === STATE_PLAY) {
@@ -201,7 +201,7 @@ canvas.addEventListener("touchend", function (e) {
   }
   touchState = null;
 }, { passive: false });
-canvas.addEventListener("touchcancel", function () { touchState = null; });
+document.addEventListener("touchcancel", function () { touchState = null; });
 // ---- helpers ----
 function rand(a, b) { return a + Math.random() * (b - a); }
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
